@@ -1,3 +1,4 @@
+
 // tabby.service.js
 import axios from "axios";
 
@@ -11,6 +12,7 @@ export class TabbyService {
   /**
    * Create Tabby Checkout Session
    */
+
   async createSession({ amount, buyer, orderId }) {
     try {
       const response = await axios.post(
@@ -45,18 +47,19 @@ export class TabbyService {
             failure: "https://your-domain.com/tabby/fail",
           },
         },
+
         {
           headers: {
             Authorization: `Bearer ${this.secretKey}`,
             "Content-Type": "application/json",
           },
         }
+
       );
 
-      // Tabby بترجع لينك الدفع هنا
       const checkoutUrl =
         response.data.configuration.available_products[0].web_url;
-
+ 
       return {
         success: true,
         checkoutUrl,
@@ -72,10 +75,6 @@ export class TabbyService {
     }
   }
 }
-
-
-// طريقة الاستخدام داخل controller
-import { TabbyService } from "./tabby.service.js";
 
 const tabby = new TabbyService();
 
