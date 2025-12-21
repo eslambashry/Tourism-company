@@ -1,4 +1,4 @@
-import { UserModel } from '../DB/models/userModel.js'
+import { Admin } from '../DB/models/Admin.model.js'
 import CustomError from '../utilities/customError.js'
 import { generateToken, verifyToken } from '../utilities/tokenFunctions.js'
 
@@ -9,75 +9,44 @@ export const isAuth = (roles) => {
       if (!authorization) {
         return next(new CustomError('Please login first',  400 ))
       }
-
-    //   if (!authorization.startsWith('technova__')) {
-    //     return next(new Error('invalid token prefix', { cause: 400 }))
-    //   }
-    console.log(authorization);
       
       const splitedToken = authorization.split(' ')[1]
-      // console.log(splitedToken);
       
       try {
         const decodedData = verifyToken({
           token: splitedToken,
-          signature: process.env.SIGN_IN_TOKEN_SECRET, // ! process.env.SIGN_IN_TOKEN_SECRET STITCH
+          signature: process.env.SIGN_IN_TOKEN_SECRET,
         })
-        // console.log("decodedData: ",decodedData);
-        // console.log("decodedData: ",decodedData._id);
         
-        const findUser = await UserModel.findById(
+        const findAdmin = await Admin.findById(
           decodedData._id,
-          'email userName role',
+          'email name role isActive',
         )
-             
+            
+        if (!findAdmin) {
+          return next(new CustomError('Admin not found',  400 ))
+        }
+
+        if (!findAdmin.isActive) {
+          return next(new CustomError('Admin account is deactivated',  403 ))
+        }
+
+        // Authorization check
+        if(roles && !roles.includes(findAdmin.role)){
+          return next(new CustomError('Unauthorized to access this api',  403 ))
+        }
         
-        if (!findUser) {
-          return next(new CustomError('Please SignUp',  400 ))
-        }
-        // console.log(roles);
-        // console.log(findUser.role);
-        // ~ Authorization error
-        if(!roles.includes(findUser.role)){
-          return next(new CustomError('UnAuthorized to access this api',  400 ))
-        }
-        req.authUser = findUser
+        req.authUser = findAdmin
         next()
       } catch (error) {
-        // token  => search in db
-        if (error == 'TokenExpiredError: jwt expired') {
-          // refresh token
-          const user = await UserModel.findOne({ token: splitedToken })
-          if (!user) {
-            return next(new CustomError('Wrong Token - Token not found in user data',  400 ))
-          }
-          // generate new token
-          const userToken = generateToken({
-            payload: {
-              email: user.email,
-              _id: user._id,
-            },
-            signature: process.env.SIGN_IN_TOKEN_SECRET, // ! process.env.SIGN_IN_TOKEN_SECRET
-            expiresIn: '1h',
-          })
-
-          if (!userToken) {
-            return next(new CustomError('token generation fail, payload canot be empty',  400 ))
-          }
-
-          // user.token = userToken
-          // await user.save()
-          await UserModel.findOneAndUpdate(
-            { token: splitedToken },
-            { token: userToken },
-          )
-          return res.status(401).json({ message: 'Token refreshed', userToken })
+        if (error.message === 'jwt expired' || error.name === 'TokenExpiredError') {
+          return next(new CustomError('Token expired, please login again',  401 ))
         }
-        return next(new CustomError('invalid token',  500 ))
+        return next(new CustomError('Invalid token',  401 ))
       }
     } catch (error) {
       console.log(error)
-      next(new CustomError('catch error in auth',  500 ))
+      next(new CustomError('Error in authentication',  500 ))
     }
   }
 }
